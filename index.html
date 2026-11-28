@@ -1699,16 +1699,16 @@ var scrim=document.getElementById('scrim'), pvImg=document.getElementById('pvImg
     mTitle=document.getElementById('mTitle'), footIn=document.getElementById('footIn'), msg=document.getElementById('msg'),
     saveBtn=document.getElementById('saveBtn'), copyBtn=document.getElementById('copyBtn'), closeBtn=document.getElementById('closeBtn'),
     hint=document.getElementById('hint'), themeSeg=document.getElementById('themeSeg');
-var xChk=document.getElementById('xChk'), xLbl=document.getElementById('xLbl');
+var xChk=document.getElementById('xChk'), xLbl=document.getElementById('xLbl'), xWant=true;
 var cur=null, curCanvas=null, cardTheme=(ls('card')==='light')?'light':'night', lastFocus=null, token=0, dl=null, dlTried=false, copyBox=null;
 footIn.value=sget('foot')||'';
 function setSeg(){[].forEach.call(themeSeg.querySelectorAll('button'),function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-t')===cardTheme));});}
 async function refresh(){
   var my=++token;pvImg.hidden=true;pvLd.hidden=false;pvLd.textContent='جارٍ تجهيز الكارت';saveBtn.disabled=true;
   try{
-    var cv=await drawCard(cur,cardTheme,footIn.value.trim(),xChk.checked&&!!cur.x);
+    var cv=await drawCard(cur,cardTheme,footIn.value.trim(),xWant&&!!cur.x);
     if(my!==token)return;
-    curCanvas=cv;pvImg.src=cv.toDataURL('image/png');pvImg.hidden=false;pvLd.hidden=true;saveBtn.disabled=false;msg.textContent=cv.noX?'الشرح أطول من مساحة الكارت، فنزل الكارت بدون الشرح.':'';
+    xChk.checked=xWant&&!!cur.x&&!cv.noX;curCanvas=cv;pvImg.src=cv.toDataURL('image/png');pvImg.hidden=false;pvLd.hidden=true;saveBtn.disabled=false;msg.textContent=cv.noX?'الشرح أطول من مساحة الكارت، فنزل الكارت بدون الشرح.':'';
   }catch(e){if(my===token){pvLd.textContent='تعذر تجهيز الكارت. أعد المحاولة.';}}
 }
 function openModal(id){
@@ -1716,7 +1716,7 @@ function openModal(id){
   lastFocus=document.activeElement;mTitle.textContent=cur.t;msg.textContent='';lnkIn.value=itemLink(cur.id);footIn.value=sget('foot')||'';fSaveTxt(false);
   if(copyBox){copyBox.remove();copyBox=null;}
   var mm=document.getElementById('mMark');if(keyOf()==='browse'){mm.innerHTML=markBtn(cur.id);mm.hidden=false;}else{mm.innerHTML='';mm.hidden=true;}
-  xLbl.hidden=!cur.x;xLbl.lastChild.nodeValue=cur.st==='x'?' أضف ما جُرّب على الكارت':' أضف '+(cur.xl||'الشرح المختصر')+' على الكارت';xChk.checked=!!cur.x&&ls('withx')==='1';setSeg();scrim.hidden=false;syncLock();ovPush('modal');closeBtn.focus();
+  xLbl.hidden=!cur.x;xLbl.lastChild.nodeValue=cur.st==='x'?' أضف ما جُرّب على الكارت':' أضف '+(cur.xl||'الشرح المختصر')+' على الكارت';xWant=true;xChk.checked=!!cur.x;setSeg();scrim.hidden=false;syncLock();ovPush('modal');closeBtn.focus();
   if(!dlTried){dlTried=true;try{var u=window.claude&&window.claude.use?window.claude.use('downloads'):null;Promise.resolve(u).then(function(d){dl=d||null;if(!dl)hint.textContent='المقاس 1080×1517. اضغط مطولاً على الصورة (أو انقر بزر الفأرة الأيمن) واختر حفظ الصورة.';}).catch(function(){dl=null;});}catch(e){dl=null;}}
   refresh();
 }
@@ -1734,7 +1734,7 @@ closeBtn.addEventListener('click',function(){closeModal();});
 scrim.addEventListener('click',function(e){if(e.target===scrim)closeModal();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!scrim.hidden)closeModal();});
 themeSeg.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;cardTheme=b.getAttribute('data-t');ls('card',cardTheme);setSeg();refresh();});
-xChk.addEventListener('change',function(){ls('withx',xChk.checked?'1':'0');refresh();});
+xChk.addEventListener('change',function(){xWant=xChk.checked;refresh();});
 var ft=null,fSave=document.getElementById('fSave');
 function fSaveTxt(saved){fSave.textContent=footIn.value.trim()?(saved?'تم حفظ الاسم، وسيظهر تلقائياً في كل كارت.':'الاسم المحفوظ يظهر تلقائياً في كل كارت.'):'اكتب الاسم مرة واحدة ويُحفظ على هذا الجهاز.';}
 fSaveTxt(false);
