@@ -169,6 +169,13 @@ details.hd summary{cursor:pointer; font-family:var(--f-ui); font-size:14.5px; fo
   position:fixed; inset:0; z-index:50; background:rgba(8,12,20,.66); display:flex; align-items:center; justify-content:center;
   padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
 }
+.exitc{position:fixed; inset:0; z-index:90; background:rgba(8,12,20,.66); display:flex; align-items:center; justify-content:center; padding:20px}
+.exbox{background:var(--bg); border:1px solid var(--line); border-radius:6px; width:100%; max-width:380px; padding:20px 20px 16px; text-align:center}
+.exbox p{margin:0 0 6px; font-size:22px; line-height:1.7; font-family:var(--f-display)}
+.exbox small{display:block; margin:0 0 14px; color:var(--muted); font-family:var(--f-ui); font-size:14px; line-height:1.7}
+.exrow{display:flex; gap:10px; justify-content:center}
+.exrow .btn{flex:1; padding:10px 12px; font-size:16px}
+.exrow .btn.alt{background:transparent; color:var(--ink); border-color:var(--line)}
 .panel{background:var(--bg); border:1px solid var(--line); border-radius:3px; width:100%; max-width:880px; max-height:100%; overflow:auto; display:grid; grid-template-columns:minmax(0,360px) minmax(0,1fr); gap:22px; padding:18px}
 @media (max-width:720px){.panel{grid-template-columns:minmax(0,1fr)}}
 .pv{position:relative; width:100%; max-width:100%; aspect-ratio:1080/1520; background:var(--tint); overflow:hidden}
@@ -426,6 +433,11 @@ header.top,.bnav,button,.chips,.kchips,.seg,.tile,.bhead,.pgarr,.modebtn,.starb,
     <li><a href="#rejected" data-nav="rejected"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>المستبعد</a></li>
     <li><a href="#sources" data-nav="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></svg>المصادر</a></li>
   </ul></nav>
+
+  <div class="exitc" id="exitC" hidden role="alertdialog" aria-modal="true" aria-labelledby="exT">
+    <div class="exbox"><p id="exT">هل تريد الخروج من «موثوق»؟</p><small id="exS">اضغط «نعم» لإغلاق التطبيق، أو «لا» لتبقى فيه.</small>
+      <div class="exrow"><button type="button" class="btn alt" id="exStay">لا، أبقَ</button><button type="button" class="btn" id="exGo">نعم، اخرج</button></div></div>
+  </div>
 
   <div class="scrim" id="scrim" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
     <div class="panel">
@@ -1056,7 +1068,7 @@ function renderSearch(q){
   else CATS.forEach(function(c){var a=res.filter(function(x){return x.c===c.k;});var ord={ok:0,nt:1,wn:2,x:3};a.sort(function(p,q2){return ord[p.st]-ord[q2.st];});if(a.length)h+=grpHead(c,a.length)+'<div class="items">'+a.map(itemHTML).join('')+'</div>';});
   view.innerHTML=h;HLW=null;
 }
-var curKey='home', fromPop=false, SCRY={};
+var curKey='home', fromPop=false, SCRY={}, GUARD=false;
 function keyOf(){return(location.hash||'#home').slice(1)||'home';}
 function isPg(){return document.body.classList.contains('pgmode');}
 function setPg(on){document.body.classList.toggle('pgmode',!!on);if(!on)PG=null;}
@@ -1109,11 +1121,12 @@ window.addEventListener('hashchange',function(){
   if(R&&R.modal&&itemById(R.id))openModal(R.id);
 });
 window.addEventListener('popstate',function(e){
-  var s=e.state;fromPop=true;setTimeout(function(){fromPop=false;},80);
+  var s=e.state,wasHome=GUARD&&atHome();fromPop=true;setTimeout(function(){fromPop=false;},80);
   if(OV.dd&&!(s&&s.ov==='dd')){delete OV.dd;closeDD(true);}
   if(OV.modal&&!(s&&s.ov==='modal')){delete OV.modal;closeModal(true);}
   if(OV.search&&!(s&&(s.ov==='search'||s.ov==='modal'))){delete OV.search;qEl.value='';syncClear();F={cat:'',st:'',src:''};buildPanel();route();}
   else if(s&&s.ov&&!OV[s.ov]){try{history.back();}catch(err){}}
+  if(GUARD&&s&&s.mw==='S'){if(wasHome)exitAsk();else{try{history.go(1);}catch(err){}}}
 });
 var qClr=document.getElementById('qClr');
 function syncClear(){qClr.hidden=!qEl.value;}
@@ -1864,6 +1877,40 @@ function tourPlace(){
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-tour]');if(t){e.preventDefault();tourStart();}});
 window.addEventListener('scroll',function(){var t=document.getElementById('tour');if(t&&!t.hidden)tourPlace();},{passive:true});
 document.documentElement.setAttribute('dir','rtl');document.documentElement.setAttribute('lang','ar');
+/* ---------- installed app only: a sentinel entry below home + exit confirmation ---------- */
+function atHome(){return isHomeKey(curKey)&&!qEl.value&&!isFiltering()&&scrim.hidden&&!detKey(curKey);}
+(function(){
+  var sa=false;try{sa=!!(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;}catch(e){}
+  if(!sa)return;
+  try{if(window.top!==window)return;}catch(e){return;}
+  var ss=null;try{ss=sessionStorage.getItem('mw.g');}catch(e){}
+  var hs=history.state;
+  if((hs&&hs.mw)||(ss==='1'&&history.length>2)){GUARD=true;return;}
+  var hh=location.hash,base=location.pathname+location.search;
+  try{
+    history.replaceState({mw:'S'},'',base);
+    history.pushState({mw:'H'},'',base);
+    if(hh&&hh!=='#'&&hh!=='#home')history.pushState(null,'',base+hh);
+    GUARD=true;try{sessionStorage.setItem('mw.g','1');}catch(e){}
+  }catch(e){}
+})();
+var exC=document.getElementById('exitC'),exS=document.getElementById('exS'),exGo=document.getElementById('exGo'),exStay=document.getElementById('exStay');
+function exitAsk(){exS.textContent='اضغط «نعم» لإغلاق التطبيق، أو «لا» لتبقى فيه.';exGo.hidden=false;exC.hidden=false;try{exStay.focus();}catch(e){}}
+function exitStay(){
+  exC.hidden=true;
+  var s=history.state;
+  if(s&&s.mw==='S'){
+    try{history.go(1);}catch(e){}
+    setTimeout(function(){var t=history.state;if(t&&t.mw==='S'){try{history.pushState({mw:'H'},'',location.pathname+location.search);}catch(e){}}},160);
+  }
+}
+exStay.addEventListener('click',exitStay);
+exC.addEventListener('click',function(e){if(e.target===exC)exitStay();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!exC.hidden)exitStay();});
+exGo.addEventListener('click',function(){
+  try{window.close();}catch(e){}
+  setTimeout(function(){if(!exC.hidden){exS.textContent='اضغط زر الرجوع مرة أخرى في هاتفك ليُغلق التطبيق.';exGo.hidden=true;}},350);
+});
 curKey=keyOf();setHdr();
 route();
 </script>
